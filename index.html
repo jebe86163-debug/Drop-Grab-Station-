@@ -185,7 +185,23 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 30p
   <option value="E-03">E-03</option>
 
 </select>
-  <div class="full"><label
+<div>
+
+  <label for="duration">Storage duration *</label>
+
+  <select id="duration" required>
+
+    <option value="">Select duration</option>
+
+    <option value="2">Up to 2 hours - ₱10</option>
+
+    <option value="4">Up to 4 hours - ₱15</option>
+
+    <option value="6">Up to 6 hours - ₱20</option>
+
+  </select>
+
+</div>
 
 <div class="full"><label for="notes">Item description (optional)</label><textarea id="notes" placeholder="Color, brand, or identifying details"></textarea></div>
 </div>
@@ -301,9 +317,46 @@ document.getElementById('dropForm').addEventListener('submit',e=>{
  const contactNumber=document.getElementById('contact').value.trim();
  const itemName=document.getElementById('item').value.trim();
  const itemNotes=document.getElementById('notes').value.trim();
- const r={id:makeId(),student:studentName,contact:contactNumber,item:itemName,compartment,notes:itemNotes,status:'Stored',created:new Date().toLocaleString()};
- records.push(r);save();document.getElementById('ticket').style.display='block';document.getElementById('ticketCode').textContent=r.id;document.getElementById('ticketInfo').innerHTML='<b>'+escapeHtml(r.student)+'</b><br>'+escapeHtml(r.item)+'<br>Compartment: '+escapeHtml(r.compartment);
- const qr=document.getElementById('qrcode');qr.innerHTML='';
+ const duration = Number(document.getElementById('duration').value);
+
+const fee = duration === 2 ? 10 : duration === 4 ? 15 : 20;
+
+const r={
+
+  id:makeId(),
+
+  student:studentName,
+
+  contact:contactNumber,
+
+  item:itemName,
+
+  compartment,
+
+  duration:duration,
+
+  fee:fee,
+
+  notes:itemNotes,
+
+  status:'Stored',
+
+  created:new Date().toLocaleString(),
+
+createdAt:Date.now()
+
+};
+ records.push(r);save();document.getElementById('ticket').style.display='block';document.getElementById('ticketCode').textContent=r.id;document.getElementById('ticketInfo').innerHTML=
+
+  '<b>'+escapeHtml(r.student)+'</b><br>'+
+
+  escapeHtml(r.item)+
+
+  '<br>Compartment: '+escapeHtml(r.compartment)+
+
+  '<br>Storage Duration: '+r.duration+' hours'+
+
+  '<br>Amount to Pay: ₱'+r.fee; const qr=document.getElementById('qrcode');qr.innerHTML='';
  const qrImage=document.createElement('img');
  qrImage.alt='QR code for transaction '+r.id;
  qrImage.width=180;qrImage.height=180;
@@ -319,7 +372,53 @@ function verify(code){code=(code||'').trim().toUpperCase();const r=records.find(
  (r.status==='Stored'?'<div class="actions"><button class="btn" onclick="markClaimed(\''+r.id+'\')">Confirm item released</button></div>':'<p class="pill claimed">Already claimed</p>');
 }
 document.getElementById('verifyBtn').onclick=()=>verify(document.getElementById('verifyCode').value);
-function markClaimed(id){const r=records.find(x=>x.id===id);if(r&&r.status==='Stored'){r.status='Claimed';r.claimedAt=new Date().toLocaleString();save();verify(id)}}
+function markClaimed(id){
+
+  const r=records.find(x=>x.id===id);
+
+  if(r&&r.status==='Stored'){
+
+    const elapsedHours=r.createdAt
+
+      ? (Date.now()-r.createdAt)/3600000
+
+      : Number(r.duration || 0);
+
+    let finalFee;
+
+    if(elapsedHours<=2){
+
+      finalFee=10;
+
+    }else if(elapsedHours<=4){
+
+      finalFee=15;
+
+    }else if(elapsedHours<=6){
+
+      finalFee=20;
+
+    }else{
+
+      finalFee=20+Math.floor(elapsedHours-6)*5;
+
+    }
+
+    r.actualHours=elapsedHours;
+
+    r.finalFee=finalFee;
+
+    r.status='Claimed';
+
+    r.claimedAt=new Date().toLocaleString();
+
+    save();
+
+    verify(id);
+
+  }
+
+}
 function renderAdmin(){
   document.getElementById('totalCount').textContent=records.length;
   document.getElementById('storedCount').textContent=records.filter(r=>r.status==='Stored').length;
