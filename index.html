@@ -423,7 +423,23 @@ function renderAdmin(){
   document.getElementById('totalCount').textContent=records.length;
   document.getElementById('storedCount').textContent=records.filter(r=>r.status==='Stored').length;
   document.getElementById('claimedCount').textContent=records.filter(r=>r.status==='Claimed').length;
+const totalSales=records
 
+  .filter(r=>r.status==='Claimed')
+
+  .reduce((sum,r)=>sum+(Number(r.finalFee)||0),0);
+
+const today=new Date().toLocaleDateString();
+
+const todaySales=records
+
+  .filter(r=>r.status==='Claimed' &&
+
+    r.claimedAt &&
+
+    new Date(r.claimedAt).toLocaleDateString()===today)
+
+  .reduce((sum,r)=>sum+(Number(r.finalFee)||0),0);
   const compartments=[
     'A-01','A-02','A-03',
     'B-01','B-02','B-03',
@@ -436,19 +452,94 @@ function renderAdmin(){
   const details=document.getElementById('compartmentDetails');
 
   window.showCompartmentDetails=function(id){
-    const r=records.find(x=>x.compartment===id && x.status==='Stored');
 
-    if(r){
-      details.innerHTML=
-        '<b>'+id+' — Occupied</b><br>'+
-        'Student: '+escapeHtml(r.student)+'<br>'+
-        'Contact: '+escapeHtml(r.contact)+'<br>'+
-        'Item: '+escapeHtml(r.item)+'<br>'+
-        'Transaction ID: '+escapeHtml(r.id);
-    }else{
-      details.innerHTML='<b>'+id+' — Available</b><br>No item stored in this compartment.';
+  const r=records.find(x=>x.compartment===id && x.status==='Stored');
+
+  if(window.compartmentTimer){
+
+    clearInterval(window.compartmentTimer);
+
+  }
+
+  if(r){
+
+    details.innerHTML=
+
+      '<b>'+id+' - Occupied</b><br>'+
+
+      'Student: '+escapeHtml(r.student)+'<br>'+
+
+      'Contact: '+escapeHtml(r.contact)+'<br>'+
+
+      'Item: '+escapeHtml(r.item)+'<br>'+
+
+      'Transaction ID: '+escapeHtml(r.id)+'<br>'+
+
+      'Storage Duration: '+r.duration+' hours<br>'+
+
+      'Amount: ₱'+r.fee+'<br>'+
+
+      '<b>Time Remaining: <span id="timeRemaining">Loading...</span></b><br>'+
+
+      '<span id="timeWarning"></span>';
+
+    function updateTimer(){
+
+      const endTime=r.createdAt+(r.duration*60*60*1000);
+
+      const remaining=endTime-Date.now();
+
+      const timer=document.getElementById('timeRemaining');
+
+      const warning=document.getElementById('timeWarning');
+
+      if(remaining<=0){
+
+        timer.textContent='TIME EXPIRED';
+
+        warning.textContent='Storage time is finished. Please claim the item.';
+
+        warning.style.color='red';
+
+        if(!r.timeNotified){
+
+          r.timeNotified=true;
+
+          save();
+
+          alert('Storage time expired for compartment '+id+'!');
+
+        }
+
+        clearInterval(window.compartmentTimer);
+
+        return;
+
+      }
+
+      const hours=Math.floor(remaining/3600000);
+
+      const minutes=Math.floor((remaining%3600000)/60000);
+
+      const seconds=Math.floor((remaining%60000)/1000);
+
+      timer.textContent=
+
+        hours+'h '+minutes+'m '+seconds+'s';
+
     }
-  };
+
+    updateTimer();
+
+    window.compartmentTimer=setInterval(updateTimer,1000);
+
+  }else{
+
+    details.innerHTML='<b>'+id+' - Available</b><br>No item stored in this compartment.';
+
+  }
+
+};
 
   grid.innerHTML=compartments.map(id=>{
     const occupied=records.some(r=>r.compartment===id && r.status==='Stored');
