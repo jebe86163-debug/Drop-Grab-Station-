@@ -482,24 +482,10 @@ const totalSales=records
 
   .reduce((sum,r)=>sum+(Number(r.finalFee)||0),0);
 
-const today=new Date().toLocaleDateString();
-
-const todaySales=records
-
-  .filter(r=>r.status==='Claimed' &&
-
-    r.claimedAt &&
-
-    new Date(r.claimedAt).toLocaleDateString()===today)
-
-  .reduce((sum,r)=>sum+(Number(r.finalFee)||0),0);
- document.getElementById('totalSales').textContent =
+document.getElementById('totalSales').textContent =
 
   '₱' + totalSales.toFixed(2);
 
-document.getElementById('todaySales').textContent =
-
-  '₱' + todaySales.toFixed(2);
     const compartments=[
     'A-01','A-02','A-03',
     'B-01','B-02','B-03',
