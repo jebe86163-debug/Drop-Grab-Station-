@@ -243,7 +243,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 30p
 <div class="card">
 <h2>Admin dashboard</h2><p class="sub">View registered belongings and update their status after the item is released.</p>
 <div class="statrow"><div class="stat"><strong id="totalCount">0</strong><span>Total registrations</span></div><div class="stat"><strong id="storedCount">0</strong><span>Currently stored</span></div><div class="stat"><strong id="claimedCount">0</strong><span>Already claimed</span></div></div> <h3>Compartment Monitoring</h3>
-<h3>Compartment Monitoring</h3>
+
 <p class="sub">Current status of all 15 compartments</p>
 
 <div class="compartment-legend">
@@ -268,7 +268,23 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 30p
 
 </p>
 <div class="actions"><button class="btn secondary" id="refresh">Refresh records</button><button class="btn danger" id="clearAll">Clear demo records</button></div>
-<div style="overflow-x:auto;margin-top:15px"><table><thead><tr><th>Transaction</th><th>Student / Contact</th><th>Item</th><th>Compartment</th><th>Status</th><th>Action</th></tr></thead><tbody id="records"><tr><td colspan="6" class="empty">No records yet. Register a drop-off first.</td></tr></tbody></table></div>
+<div style="overflow-x:auto;margin-top:15px"><table><thead><tr><th>Transaction</th>
+
+<th>Student / Contact</th>
+
+<th>Item</th>
+
+<th>Compartment</th>
+
+<th>Status</th>
+
+<th>Storage Fee</th>
+
+<th>Overtime Fee</th>
+
+<th>Total Payment</th>
+
+<th>Action</th></tr></thead><tbody id="records"><tr><td colspan="6" class="empty">No records yet. Register a drop-off first.</td></tr></tbody></table></div>
 </div>
 </section>
 </main>
@@ -372,54 +388,85 @@ function verify(code){code=(code||'').trim().toUpperCase();const r=records.find(
  (r.status==='Stored'?'<div class="actions"><button class="btn" onclick="markClaimed(\''+r.id+'\')">Confirm item released</button></div>':'<p class="pill claimed">Already claimed</p>');
 }
 document.getElementById('verifyBtn').onclick=()=>verify(document.getElementById('verifyCode').value);
-function markClaimed(id){
+function calculateCharges(r, now = Date.now()) {
 
-  const r=records.find(x=>x.id===id);
+  const duration = Number(r.duration);
 
-  if(r&&r.status==='Stored'){
+  const baseFee = Number(r.fee);
 
-    const elapsedHours=r.createdAt
+  const elapsedMs = Math.max(0, now - r.createdAt);
 
-      ? (Date.now()-r.createdAt)/3600000
+  const selectedMs = duration * 3600000;
 
-      : Number(r.duration || 0);
+  const overtimeHours = Math.max(
 
-    let finalFee;
+    0,
 
-    if(elapsedHours<=2){
+    Math.floor((elapsedMs - selectedMs) / 3600000)
 
-      finalFee=10;
+  );
 
-    }else if(elapsedHours<=4){
+  const overtimeFee = overtimeHours * 5;
 
-      finalFee=15;
+  return {
 
-    }else if(elapsedHours<=6){
+    elapsedHours: elapsedMs / 3600000,
 
-      finalFee=20;
+    baseFee,
 
-    }else{
+    overtimeHours,
 
-      finalFee=20+Math.floor(elapsedHours-6)*5;
+    overtimeFee,
 
-    }
+    totalFee: baseFee + overtimeFee,
 
-    r.actualHours=elapsedHours;
+    remainingMs: Math.max(0, selectedMs - elapsedMs)
 
-    r.finalFee=finalFee;
+  };
 
-    r.status='Claimed';
+}
+  function markClaimed(id) {
 
-    r.claimedAt=new Date().toLocaleString();
+  const r = records.find(x => x.id === id);
+
+  if (r && r.status === 'Stored') {
+
+    const charges = calculateCharges(r);
+
+    r.actualHours = charges.elapsedHours;
+
+    r.overtimeHours = charges.overtimeHours;
+
+    r.overtimeFee = charges.overtimeFee;
+
+    r.finalFee = charges.totalFee;
+
+    r.status = 'Claimed';
+
+    r.claimedAt = new Date().toLocaleString();
 
     save();
 
     verify(id);
 
+    alert(
+
+      'Payment Summary\n' +
+
+      'Original Fee: ₱' + r.fee + '\n' +
+
+      'Overtime: ' + r.overtimeHours + ' hour(s)\n' +
+
+      'Overtime Fee: ₱' + r.overtimeFee + '\n' +
+
+      'TOTAL: ₱' + r.finalFee
+
+    );
+
   }
 
 }
-function renderAdmin(){
+  function renderAdmin(){
   document.getElementById('totalCount').textContent=records.length;
   document.getElementById('storedCount').textContent=records.filter(r=>r.status==='Stored').length;
   document.getElementById('claimedCount').textContent=records.filter(r=>r.status==='Claimed').length;
@@ -483,51 +530,67 @@ const todaySales=records
 
       '<span id="timeWarning"></span>';
 
-    function updateTimer(){
+   function updateTimer() {
 
-      const endTime=r.createdAt+(r.duration*60*60*1000);
+  const charges = calculateCharges(r);
 
-      const remaining=endTime-Date.now();
+  const timer = document.getElementById('timeRemaining');
 
-      const timer=document.getElementById('timeRemaining');
+  const warning = document.getElementById('timeWarning');
 
-      const warning=document.getElementById('timeWarning');
+  if (charges.remainingMs <= 0) {
 
-      if(remaining<=0){
+    const overtimeMs =
 
-        timer.textContent='TIME EXPIRED';
+      Date.now() - (r.createdAt + r.duration * 3600000);
 
-        warning.textContent='Storage time is finished. Please claim the item.';
+    const hours = Math.floor(overtimeMs / 3600000);
 
-        warning.style.color='red';
+    const minutes = Math.floor((overtimeMs % 3600000) / 60000);
 
-        if(!r.timeNotified){
+    const seconds = Math.floor((overtimeMs % 60000) / 1000);
 
-          r.timeNotified=true;
+    timer.textContent =
 
-          save();
+      'OVERTIME: ' + hours + 'h ' + minutes + 'm ' + seconds + 's';
 
-          alert('Storage time expired for compartment '+id+'!');
+    warning.innerHTML =
 
-        }
+      'Original Fee: ₱' + charges.baseFee +
 
-        clearInterval(window.compartmentTimer);
+      '<br>Completed Overtime Hours: ' + charges.overtimeHours +
 
-        return;
+      '<br>Overtime Fee: ₱' + charges.overtimeFee +
 
-      }
+      '<br><b>Current Total: ₱' + charges.totalFee + '</b>';
 
-      const hours=Math.floor(remaining/3600000);
+    warning.style.color = 'red';
 
-      const minutes=Math.floor((remaining%3600000)/60000);
+    if (!r.timeNotified) {
 
-      const seconds=Math.floor((remaining%60000)/1000);
+      r.timeNotified = true;
 
-      timer.textContent=
+      alert('Storage time expired for compartment ' + id +
 
-        hours+'h '+minutes+'m '+seconds+'s';
+        '! Overtime charges are now applying.');
 
     }
+
+    return;
+
+  }
+
+  const hours = Math.floor(charges.remainingMs / 3600000);
+
+  const minutes = Math.floor((charges.remainingMs % 3600000) / 60000);
+
+  const seconds = Math.floor((charges.remainingMs % 60000) / 1000);
+
+  timer.textContent = hours + 'h ' + minutes + 'm ' + seconds + 's';
+
+  warning.textContent = 'Original Fee: ₱' + charges.baseFee;
+
+} 
 
     updateTimer();
 
@@ -556,20 +619,77 @@ const todaySales=records
 
   document.getElementById('availableCount').textContent=availableCount;
 
-  const body=document.getElementById('records');
+  const body = document.getElementById('records');
 
-  if(!records.length){
-    body.innerHTML='<tr><td colspan="6" class="empty">No records yet. Register a drop-off first.</td></tr>';
-  }else{
-    body.innerHTML=records.slice().reverse().map(r=>
-      '<tr><td><b>'+escapeHtml(r.id)+'</b><br><small>'+escapeHtml(r.created)+'</small></td>'+
-      '<td>'+escapeHtml(r.student)+'<br><small>'+escapeHtml(r.contact)+'</small></td>'+
-      '<td>'+escapeHtml(r.item)+(r.notes?'<br><small>'+escapeHtml(r.notes)+'</small>':'')+'</td>'+
-      '<td>'+escapeHtml(r.compartment)+'</td>'+
-      '<td><span class="pill '+(r.status==='Stored'?'stored':'claimed')+'">'+escapeHtml(r.status)+'</span></td>'+
-      '<td>'+(r.status==='Stored'?'<button class="btn secondary" onclick="markClaimed(\''+r.id+'\')">Mark claimed</button>':'-')+'</td></tr>'
-    ).join('');
-  }
+if (!records.length) {
+
+  body.innerHTML =
+
+    '<tr><td colspan="9" class="empty">No records yet. Register a drop-off first.</td></tr>';
+
+} else {
+
+  body.innerHTML = records.slice().reverse().map(r => {
+
+    const charges = r.status === 'Stored'
+
+      ? calculateCharges(r)
+
+      : {
+
+          baseFee: Number(r.fee) || 0,
+
+          overtimeFee: Number(r.overtimeFee) || 0,
+
+          totalFee: Number(r.finalFee ?? r.fee) || 0
+
+        };
+
+    return '<tr>' +
+
+      '<td><b>' + escapeHtml(r.id) + '</b><br><small>' +
+
+        escapeHtml(r.created) + '</small></td>' +
+
+      '<td>' + escapeHtml(r.student) + '<br><small>' +
+
+        escapeHtml(r.contact) + '</small></td>' +
+
+      '<td>' + escapeHtml(r.item) +
+
+        (r.notes ? '<br><small>' + escapeHtml(r.notes) + '</small>' : '') +
+
+      '</td>' +
+
+      '<td>' + escapeHtml(r.compartment) + '</td>' +
+
+      '<td><span class="pill ' +
+
+        (r.status === 'Stored' ? 'stored' : 'claimed') + '">' +
+
+        escapeHtml(r.status) + '</span></td>' +
+
+      '<td>₱' + charges.baseFee + '</td>' +
+
+      '<td>₱' + charges.overtimeFee + '</td>' +
+
+      '<td><b>₱' + charges.totalFee + '</b></td>' +
+
+      '<td>' +
+
+        (r.status === 'Stored'
+
+          ? '<button class="btn secondary" onclick="markClaimed(\'' +
+
+              r.id + '\')">Mark claimed</button>'
+
+          : 'Completed') +
+
+      '</td></tr>';
+
+  }).join('');
+
+}
 
   document.getElementById('refresh').onclick=renderAdmin;
 
