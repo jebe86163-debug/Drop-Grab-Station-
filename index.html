@@ -242,7 +242,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 30p
 <section id="admin" class="panel staff-only" style="display:none;">
 <div class="card">
 <h2>Admin dashboard</h2><p class="sub">View registered belongings and update their status after the item is released.</p>
-<div class="statrow"><div class="stat"><strong id="totalCount">0</strong><span>Total registrations</span></div><div class="stat"><strong id="storedCount">0</strong><span>Currently stored</span></div><div class="stat"><strong id="claimedCount">0</strong><span>Already claimed</span></div></div> <h3>Compartment Monitoring</h3>
+<div class="statrow"><div class="stat"><strong id="totalCount">0</strong><span>Total registrations</span></div><div class="stat"><strong id="storedCount">0</strong><span>Currently stored</span></div><div class="stat"><strong id="claimedCount">0</strong><span>Already claimed</span></div> <div class="stat">
+
+  <strong id="totalSales">₱0</strong>
+
+  <span>Total Sales</span>
+
+</div></div> <h3>Compartment Monitoring</h3>
 
 <p class="sub">Current status of all 15 compartments</p>
 
@@ -487,7 +493,14 @@ const todaySales=records
     new Date(r.claimedAt).toLocaleDateString()===today)
 
   .reduce((sum,r)=>sum+(Number(r.finalFee)||0),0);
-  const compartments=[
+ document.getElementById('totalSales').textContent =
+
+  '₱' + totalSales.toFixed(2);
+
+document.getElementById('todaySales').textContent =
+
+  '₱' + todaySales.toFixed(2);
+    const compartments=[
     'A-01','A-02','A-03',
     'B-01','B-02','B-03',
     'C-01','C-02','C-03',
